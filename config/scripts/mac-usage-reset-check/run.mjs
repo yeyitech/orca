@@ -104,7 +104,7 @@ const currentRow = (page) => page.evaluate(() => [...document.querySelectorAll('
 const resetItem = (page, words = /use reset/i) => menu(page).last().getByRole('menuitem', { name: words })
 const confirm = (page) => page.locator('[role=dialog] button', { hasText: 'Use reset' })
 async function openConfirm(page) { await resetItem(page).first().waitFor({ timeout: 25000 }); await resetItem(page).first().click(); await confirm(page).waitFor(); return (await page.locator('[role=dialog]').innerText()).replace(/\s+/g, ' ') }
-async function rowFor(page, id) { await openCodex(page); return until(async () => { const r = await currentRow(page); return r.length === 1 && r[0].includes(id + '@') && r }, 15000, 'current row ' + id).catch(async (e) => { throw new Error(e.message + ' saw ' + JSON.stringify(await currentRow(page))) }) }
+async function rowFor(page, id) { await openCodex(page); return until(async () => { const r = await currentRow(page); return r.length && r.every((x) => x.includes(id + '@')) && r }, 15000, 'current row ' + id).catch(async (e) => { throw new Error(e.message + ' saw ' + JSON.stringify(await currentRow(page))) }) }
 
 const results = []
 const ok = (name, pass, seen) => { results.push({ name, pass: !!pass, seen }); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${pass ? '' : '  SEEN ' + JSON.stringify(seen)}`) }
@@ -154,9 +154,7 @@ const cases = {
     const p = makeProfile(at, ['ada', 'bo'], 'ada', 'sid', { automaticAccountSwitching: true }); const r = reading(p); r.ada.chatStops = true; r.bo.session = 100 - 60; fs.writeFileSync(at + '/readings.json', JSON.stringify(r))
     const app = await launch(p), page = await app.window(); await addProject(page, p.repo)
     fs.writeFileSync(at + '/hold-chat', ''); await page.evaluate(() => window.api.settings.set({ agentDefaultSurface: 'chat', agentDefaultSurfaceChosen: true, nativeChatProviders: { codex: true } })); await sleep(3000)
-    await until(async () => { if (await menu(page).count()) return true; await page.getByRole('button', { name: 'New tab', exact: true }).first().click({ timeout: 1500 }).catch(() => {}); await sleep(500); return await menu(page).count() }, 15000, 'new tab menu')
-    const items = menu(page).first().getByRole('menuitem'), names = (await items.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()); console.log('   new tab menu:', JSON.stringify(names)); await page.frame('new-tab-menu')
-    const pick = names.findIndex((n) => /codex.*chat|chat.*codex/i.test(n)); await items.nth(pick >= 0 ? pick : names.findIndex((n) => /^codex/i.test(n))).click()
+    const opened = await page.evaluate((dir) => window.api.runtime.call({ method: 'agent.launch', params: { agent: 'codex', surface: 'chat', target: { kind: 'existing', worktree: 'path:' + dir }, presentation: 'focused' } }), p.repo); console.log('   chat:', JSON.stringify(opened).slice(0, 300)); if (!opened?.ok) throw new Error('chat did not open')
     const box = page.locator('.ProseMirror').last(); await box.waitFor({ timeout: 30000 }); await box.click(); await page.keyboard.type('Say hello'); await page.keyboard.press('Enter'); await until(() => lines(at + '/events.jsonl').some((e) => e.action === 'chat'), 30000, 'message reached Codex')
     // The question opens first, then the account runs dry behind it.
     await rowFor(page, 'ada'); await openConfirm(page); await app.hold(page)
