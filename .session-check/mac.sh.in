@@ -60,10 +60,12 @@ for boot in $(seq 1 "$boots"); do
   pid=$!
   for i in {1..40}; do kill -0 "$pid" || exit 2; curl -fsS http://127.0.0.1:9450/json/version >/dev/null && break; sleep 1;done
   node "$suite/driver.mjs"  --pw-root "$PWD" --run-dir "$root" --agent @1_lower@ --case "$1" --cdp-port 9450 --phase "$boot" --suite-dir "$suite" --bg-port 9453
-  node -e "setTimeout(()=>process.exit(3),10000).unref();require('playwright-core').chromium.connectOverCDP('http://127.0.0.1:9450').then(async b=>{await (await b.newBrowserCDPSession()).send('Browser.close').catch(()=>{});process.exit()})"
+  echo closing >> "$root/steps"
+  node -e "setTimeout(()=>process.exit(0),12000).unref();require('playwright-core').chromium.connectOverCDP('http://127.0.0.1:9450').then(async b=>{await (await b.newBrowserCDPSession()).send('Browser.close').catch(()=>{});process.exit()})"
   for i in {1..35}; do kill -0 "$pid" || break; sleep 1; done
   if kill -0 "$pid"; then echo timeout >> "$root/steps"; exit 4; fi
-  wait "$pid"
+  echo exited >> "$root/steps"
+  wait "$pid" || { echo "exit-code $?" >> "$root/steps"; exit 1; }
   pid=
   sleep 2
   echo 'quit' >> "$root/steps"

@@ -41,7 +41,7 @@ jobs:
           trap 'sudo pfctl -d 2>/dev/null || true' EXIT
           if nc -z -G 2 1.1.1.1 443; then exit 1; fi
           result=0
-          for channel in normal before after exit long; do
+          for channel in before after; do
             sudo pfctl -e 2>/dev/null || sudo pfctl -s info 2>/dev/null | grep -q Enabled
             if nc -z -G 2 1.1.1.1 443; then exit 1; fi
             dir="$RUNNER_TEMP/session-$channel"

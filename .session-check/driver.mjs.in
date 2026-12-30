@@ -55,7 +55,12 @@ async function run(){
    assert.equal(inputs().length,0)
    fs.writeFileSync(file('release'),'ok')
   }
- }else id=fs.readFileSync(file('session-id'),'utf8')
+ }else {
+  id=fs.readFileSync(file('session-id'),'utf8')
+  await page.getByText('Keep Minimal',{exact:true}).first().click({timeout:1000}).catch(()=>{})
+  await ctx.openChatInUi(page,id)
+  log('preview',{reopened:true,rows:rows(id)})
+ }
  if(mode!=='after') await waitFor(()=>inputs().length>0,50000,'delivery')
  await sleep(mode==='normal'?4500:mode==='after'?22000:12500)
  if(bg)assert(await isPortFree(port))
