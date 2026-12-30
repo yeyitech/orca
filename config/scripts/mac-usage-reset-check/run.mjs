@@ -154,8 +154,8 @@ const cases = {
     const p = makeProfile(at, ['ada', 'bo'], 'ada', 'sid', { automaticAccountSwitching: true }); const r = reading(p); r.ada.chatStops = true; r.bo.session = 100 - 60; fs.writeFileSync(at + '/readings.json', JSON.stringify(r))
     const app = await launch(p), page = await app.window(); await addProject(page, p.repo)
     fs.writeFileSync(at + '/hold-chat', ''); await page.evaluate(() => window.api.settings.set({ agentDefaultSurface: 'chat', agentDefaultSurfaceChosen: true, nativeChatProviders: { codex: true } })); await sleep(3000)
-    const opened = await page.evaluate((dir) => window.api.runtime.call({ method: 'agent.launch', params: { agent: 'codex', surface: 'chat', target: { kind: 'existing', worktree: 'path:' + dir }, presentation: 'focused' } }), p.repo); console.log('   chat:', JSON.stringify(opened).slice(0, 300)); if (!opened?.ok) throw new Error('chat did not open')
-    const box = page.locator('.ProseMirror').last(); await box.waitFor({ timeout: 30000 }); await box.click(); await page.keyboard.type('Say hello'); await page.keyboard.press('Enter'); await until(() => lines(at + '/events.jsonl').some((e) => e.action === 'chat'), 30000, 'message reached Codex')
+    const opened = await page.evaluate((dir) => window.api.runtime.call({ method: 'agent.launch', params: { agent: 'codex', surface: 'chat', target: { kind: 'existing', worktree: 'path:' + dir }, presentation: 'focused', prompt: { text: 'Say hello', delivery: 'submit' } } }), p.repo); console.log('   chat:', JSON.stringify(opened).slice(0, 300)); if (!opened?.ok) throw new Error('chat did not open')
+    await until(() => lines(at + '/events.jsonl').some((e) => e.action === 'chat'), 30000, 'message reached Codex')
     // The question opens first, then the account runs dry behind it.
     await rowFor(page, 'ada'); await openConfirm(page); await app.hold(page)
     fs.rmSync(at + '/hold-chat')
@@ -168,7 +168,7 @@ const cases = {
     await rowFor(page, 'ada'); await openConfirm(page); await confirm(page).click(); await until(() => asked(p).length, 10000, 'reset asked'); await sleep(4000)
     // The stand-in used the reset but its answer was lost; the account runs dry again before the retry.
     const r = reading(p); r.ada.session = 100; r.ada.credits = 2; fs.writeFileSync(at + '/readings.json', JSON.stringify(r)); await page.evaluate(() => window.api.rateLimits.refresh()); await sleep(1500)
-    if (!await menu(page).count()) await openCodex(page); const again = resetItem(page, /^(retry|use reset)$/i).first(); await again.waitFor(); const label = (await again.innerText()).trim(); console.log('   button after the lost answer:', label); await page.frame('lost-answer'); await again.click(); await sleep(300); if (await confirm(page).count()) await confirm(page).click()
+    await openCodex(page); const again = resetItem(page, /^(retry|use reset)$/i).first(); await again.waitFor(); const label = (await again.innerText()).trim(); console.log('   button after the lost answer:', label); await page.frame('lost-answer'); await again.click(); await sleep(300); if (await confirm(page).count()) await confirm(page).click()
     await until(() => asked(p).length > 1, 15000, 'second ask'); await sleep(2500); const a = asked(p)
     ok('lost answer: the retry asks for the same account with the same attempt', a.length === 2 && a.every((e) => e.id === 'ada') && a[0].key === a[1].key, a); ok('lost answer: one reset used in all', same(used(p), { ada: 1, bo: 0, sid: 0 }), used(p))
   },
